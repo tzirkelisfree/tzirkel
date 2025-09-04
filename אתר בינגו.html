@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מחולל בינגו וכרטיסי קריאה</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;700&display=swap');
+        body {
+            font-family: 'Heebo', sans-serif;
+            direction: rtl;
+        }
+        .bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 1rem;
+            width: 100%;
+        }
+        .bingo-cell {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #f3f4f6;
+            border-radius: 0.5rem;
+            border: 1px solid #e5e7eb;
+            overflow: hidden;
+        }
+        .bingo-cell img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 0.5rem;
+        }
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Styles for the printable grid */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+            }
+            .printable-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                grid-template-rows: repeat(3, 1fr);
+                gap: 1.5rem; /* Increased gap for cutting */
+                width: 100vw;
+                height: 100vh;
+                padding: 1.5rem;
+                box-sizing: border-box;
+            }
+            .printable-cell {
+                border: 2px dashed #9ca3af; /* Dashed line for cutting */
+                aspect-ratio: 1 / 1;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                overflow: hidden;
+            }
+            .printable-cell img {
+                width: 90%;
+                height: 90%;
+                object-fit: contain;
+            }
+
+            .bingo-card {
+                border: 2px solid #000;
+                padding: 1rem;
+                border-radius: 0.5rem;
+                break-inside: avoid;
+                margin-bottom: 2rem;
+            }
+            .bingo-card h2 {
+                text-align: center;
+                font-size: 2rem;
+                font-weight: bold;
+                margin-bottom: 0.5rem;
+            }
+            .card-grid {
+                display: grid;
+                grid-template-columns: repeat(5, 1fr);
+                grid-template-rows: repeat(5, 1fr);
+                gap: 0.5rem;
+            }
+            .card-cell {
+                aspect-ratio: 1 / 1;
+                border: 1px solid #ccc;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                overflow: hidden;
+            }
+            .card-cell img {
+                width: 90%;
+                height: 90%;
+                object-fit: contain;
+            }
+            .free-space {
+                background-color: #f3f4f6;
+            }
+            .free-space span {
+                font-size: 1.5rem;
+                font-weight: bold;
+                color: #6b7280;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center p-6 min-h-screen">
+
+    <div class="w-full max-w-2xl bg-white p-6 rounded-xl shadow-lg mb-8 text-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-4">מחולל בינגו וכרטיסי קריאה</h1>
+        <textarea id="custom-text" class="w-full h-32 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition" placeholder="הכנס כאן טקסט אישי או הודעה מיוחדת, למשל: ברוכים הבאים לבינגו!">ברוכים הבאים למחולל הבינגו שלנו! כאן תוכלו ליצור כרטיסי בינגו וכרטיסי קריאה מותאמים אישית בקלות ובמהירות. הדפסה מהנה!</textarea>
+    </div>
+
+    <!-- Ad Space 1 -->
+    <div class="w-full max-w-2xl bg-gray-200 text-gray-500 p-6 rounded-xl shadow-inner mb-8 text-center">
+        פרסם כאן
+    </div>
+
+    <!-- Caller Controls -->
+    <div id="caller-controls" class="w-full max-w-2xl bg-white p-6 rounded-xl shadow-lg mb-8 text-center">
+        <h2 class="text-2xl font-bold text-gray-800 mb-4">מחולל כרטיסי קריאה</h2>
+        <p class="text-gray-600 mb-6">הדבק רשימה של 12 קישורי תמונות כדי ליצור חפיסת קריאה.</p>
+        
+        <div class="mb-4">
+            <textarea id="items-input" rows="5" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition" placeholder="הכנס את 12 קישורי התמונות שלך כאן, כל קישור בשורה חדשה."></textarea>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-center gap-4">
+            <button id="generate-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 ease-in-out transform hover:scale-105 shadow-md">
+                יצירת חפיסה
+            </button>
+        </div>
+        
+        <div id="caller-message-box" class="mt-4 p-3 bg-red-100 text-red-700 border border-red-400 rounded-lg hidden"></div>
+    </div>
+
+    <!-- Main caller interface -->
+    <div id="caller-interface" class="w-full max-w-xl bg-white p-6 rounded-xl shadow-lg text-center hidden">
+        <div class="flex flex-col items-center justify-center mb-6">
+            <div id="image-container" class="relative w-full max-w-md h-96 flex items-center justify-center bg-gray-200 rounded-xl mb-4 overflow-hidden border border-gray-300">
+                <img id="current-image" src="" class="max-h-full max-w-full object-contain rounded-xl" style="display: none;" />
+                <p id="image-placeholder" class="text-gray-500 text-lg">לחץ על 'הכרטיס הבא' כדי להתחיל</p>
+            </div>
+            <div class="text-gray-600 text-lg">
+                <span id="current-card-count">0</span> מתוך <span id="total-cards-count">0</span> כרטיסים
+            </div>
+        </div>
+
+        <div class="flex justify-center gap-4 mb-4">
+            <button id="prev-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 px-6 rounded-xl transition duration-300 ease-in-out transform hover:scale-105 shadow-md">
+                הכרטיס הקודם
+            </button>
+            <button id="next-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 ease-in-out transform hover:scale-105 shadow-md">
+                הכרטיס הבא
+            </button>
+        </div>
+        <button id="reset-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 ease-in-out transform hover:scale-105 shadow-md">
+            ערבוב מחדש והתחלה
+        </button>
+         <button id="print-caller-btn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 ease-in-out transform hover:scale-105 shadow-md mt-4">
+            הדפס את כל הכרטיסים לגזירה
+        </button>
+    </div>
+
+    <!-- Ad Space 2 -->
+    <div class="w-full max-w-2xl bg-gray-200 text-gray-500 p-6 rounded-xl shadow-inner my-8 text-center">
+        פרסם כאן
+    </div>
+
+    <!-- Bingo Card Generator -->
+    <div id="card-generator-controls" class="w-full max-w-2xl bg-white p-6 rounded-xl shadow-lg mb-8 text-center">
+        <h2 class="text-2xl font-bold text-gray-800 mb-4">מחולל כרטיסי בינגו</h2>
+        <p class="text-gray-600 mb-4">הכנס את מספר כרטיסי הבינגו שתרצה ליצור.</p>
+        <p class="text-sm text-gray-500 mb-4">הערה: יש להשתמש ב-12 הקישורים שהוזנו לעיל כדי ליצור את הכרטיסים.</p>
+        <div class="mb-4">
+            <input type="number" id="num-cards-input" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition" placeholder="מספר כרטיסים" min="1" value="1" />
+        </div>
+        <button id="generate-cards-btn" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 ease-in-out transform hover:scale-105 shadow-md">
+            צור והדפס כרטיסי בינגו
+        </button>
+        <div id="card-generator-message-box" class="mt-4 p-3 bg-red-100 text-red-700 border border-red-400 rounded-lg hidden"></div>
+    </div>
+
+    <!-- Ad Space 3 -->
+    <div class="w-full max-w-2xl bg-gray-200 text-gray-500 p-6 rounded-xl shadow-inner mt-8 text-center">
+        פרסם כאן
+    </div>
+
+    <script>
+        // DOM Elements for Caller
+        const callerControls = document.getElementById('caller-controls');
+        const itemsInput = document.getElementById('items-input');
+        const generateBtn = document.getElementById('generate-btn');
+        const callerMessageBox = document.getElementById('caller-message-box');
+        const callerInterface = document.getElementById('caller-interface');
+        const currentImage = document.getElementById('current-image');
+        const imagePlaceholder = document.getElementById('image-placeholder');
+        const currentCardCount = document.getElementById('current-card-count');
+        const totalCardsCount = document.getElementById('total-cards-count');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const printCallerBtn = document.getElementById('print-caller-btn');
+
+        // DOM Elements for Card Generator
+        const cardGeneratorControls = document.getElementById('card-generator-controls');
+        const numCardsInput = document.getElementById('num-cards-input');
+        const generateCardsBtn = document.getElementById('generate-cards-btn');
+        const cardGeneratorMessageBox = document.getElementById('card-generator-message-box');
+
+        // Global state
+        let deck = [];
+        let currentIndex = -1;
+
+        // Utility functions
+        function showMessage(messageBox, message, isError = false) {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'border-red-400', 'bg-green-100', 'text-green-700', 'border-green-400');
+            messageBox.classList.add(isError ? 'bg-red-100' : 'bg-green-100', isError ? 'text-red-700' : 'text-green-700', isError ? 'border-red-400' : 'border-green-400');
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Caller Logic
+        generateBtn.addEventListener('click', async () => {
+            const itemsText = itemsInput.value.trim();
+            const items = itemsText.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+
+            if (items.length !== 12) {
+                showMessage(callerMessageBox, 'יש להזין בדיוק 12 קישורים כדי ליצור חפיסה.', true);
+                return;
+            }
+
+            // Await a brief moment to let the UI update
+            await new Promise(resolve => setTimeout(resolve, 50));
+            showMessage(callerMessageBox, 'טוען תמונות...', false);
+            generateBtn.disabled = true;
+
+            const loadedImages = await Promise.all(items.map(url => {
+                return new Promise(resolve => {
+                    const img = new Image();
+                    img.onload = () => resolve({ url, success: true });
+                    img.onerror = () => resolve({ url, success: false });
+                    img.src = url;
+                });
+            }));
+            
+            generateBtn.disabled = false;
+            
+            const validUrls = loadedImages.filter(img => img.success).map(img => img.url);
+            
+            if (validUrls.length !== 12) {
+                showMessage(callerMessageBox, `אזהרה: רק ${validUrls.length} מתוך 12 התמונות נטענו. אנא ודא שהקישורים תקינים.`, true);
+            } else {
+                callerMessageBox.classList.add('hidden');
+            }
+            
+            deck = shuffleArray(validUrls);
+            currentIndex = -1;
+            totalCardsCount.textContent = deck.length;
+            currentCardCount.textContent = 0;
+
+            callerInterface.classList.remove('hidden');
+            imagePlaceholder.style.display = 'block';
+            currentImage.style.display = 'none';
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentIndex < deck.length - 1) {
+                currentIndex++;
+                updateCardDisplay();
+            }
+        });
+
+        prevBtn.addEventListener('click', () => {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateCardDisplay();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            deck = shuffleArray(deck);
+            currentIndex = -1;
+            currentCardCount.textContent = 0;
+            imagePlaceholder.style.display = 'block';
+            currentImage.style.display = 'none';
+        });
+
+        function updateCardDisplay() {
+            if (currentIndex >= 0 && currentIndex < deck.length) {
+                const url = deck[currentIndex];
+                currentImage.src = url;
+                currentImage.onload = () => {
+                    imagePlaceholder.style.display = 'none';
+                    currentImage.style.display = 'block';
+                };
+                currentImage.onerror = () => {
+                    imagePlaceholder.textContent = 'תמונה לא נטענה';
+                    imagePlaceholder.style.display = 'block';
+                    currentImage.style.display = 'none';
+                };
+            } else {
+                imagePlaceholder.textContent = 'לחץ על "הכרטיס הבא" כדי להתחיל';
+                imagePlaceholder.style.display = 'block';
+                currentImage.style.display = 'none';
+            }
+            currentCardCount.textContent = currentIndex + 1;
+        }
+        
+        printCallerBtn.addEventListener('click', () => {
+            if (deck.length !== 12) {
+                showMessage(callerMessageBox, 'יש ליצור חפיסה מלאה (12 תמונות) לפני ההדפסה.', true);
+                return;
+            }
+            
+            const printWindow = window.open('', '_blank');
+            if (printWindow) {
+                let gridHtml = '';
+                deck.forEach(url => {
+                    gridHtml += `
+                        <div class="printable-cell">
+                            <img src="${url}" />
+                        </div>
+                    `;
+                });
+
+                printWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html lang="he" dir="rtl">
+                    <head>
+                        <title>כרטיסי בינגו לגזירה</title>
+                        <meta charset="UTF-8">
+                        <style>
+                            @media print {
+                                body {
+                                    margin: 0;
+                                    padding: 0;
+                                }
+                                .printable-grid {
+                                    display: grid;
+                                    grid-template-columns: repeat(4, 1fr);
+                                    grid-template-rows: repeat(3, 1fr);
+                                    gap: 1.5rem;
+                                    width: 100vw;
+                                    height: 100vh;
+                                    padding: 1.5rem;
+                                    box-sizing: border-box;
+                                }
+                                .printable-cell {
+                                    border: 2px dashed #9ca3af;
+                                    aspect-ratio: 1 / 1;
+                                    display: flex;
+                                    justify-content: center;
+                                    align-items: center;
+                                    overflow: hidden;
+                                }
+                                .printable-cell img {
+                                    width: 90%;
+                                    height: 90%;
+                                    object-fit: contain;
+                                }
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="printable-grid">${gridHtml}</div>
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.onload = () => {
+                    setTimeout(() => {
+                        printWindow.print();
+                        printWindow.close();
+                    }, 500); // Wait 500ms for images to render
+                };
+            }
+        });
+
+        // Bingo Card Generator Logic
+        generateCardsBtn.addEventListener('click', () => {
+            const numCards = parseInt(numCardsInput.value);
+            if (deck.length < 12) {
+                showMessage(cardGeneratorMessageBox, 'יש ליצור חפיסה של 12 תמונות לפני יצירת כרטיסים.', true);
+                return;
+            }
+            if (numCards < 1) {
+                showMessage(cardGeneratorMessageBox, 'יש ליצור לפחות כרטיס אחד.', true);
+                return;
+            }
+
+            cardGeneratorMessageBox.classList.add('hidden');
+            const printWindow = window.open('', '_blank');
+            if (printWindow) {
+                let allCardsHtml = '';
+                for (let i = 0; i < numCards; i++) {
+                    allCardsHtml += generateBingoCardHtml(deck);
+                }
+
+                printWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html lang="he" dir="rtl">
+                    <head>
+                        <title>כרטיסי בינגו</title>
+                        <meta charset="UTF-8">
+                        <style>
+                            @media print {
+                                body {
+                                    margin: 0;
+                                    padding: 2rem;
+                                }
+                                .bingo-card-container {
+                                    display: flex;
+                                    flex-wrap: wrap;
+                                    justify-content: space-around;
+                                }
+                                .bingo-card {
+                                    border: 2px solid #000;
+                                    padding: 1rem;
+                                    border-radius: 0.5rem;
+                                    break-inside: avoid;
+                                    margin-bottom: 2rem;
+                                }
+                                .bingo-card h2 {
+                                    text-align: center;
+                                    font-size: 2rem;
+                                    font-weight: bold;
+                                    margin-bottom: 0.5rem;
+                                }
+                                .card-grid {
+                                    display: grid;
+                                    grid-template-columns: repeat(5, 1fr);
+                                    grid-template-rows: repeat(5, 1fr);
+                                    gap: 0.5rem;
+                                }
+                                .card-cell {
+                                    aspect-ratio: 1 / 1;
+                                    border: 1px solid #ccc;
+                                    display: flex;
+                                    justify-content: center;
+                                    align-items: center;
+                                    overflow: hidden;
+                                }
+                                .card-cell img {
+                                    width: 90%;
+                                    height: 90%;
+                                    object-fit: contain;
+                                }
+                                .free-space {
+                                    background-color: #f3f4f6;
+                                }
+                                .free-space span {
+                                    font-size: 1.5rem;
+                                    font-weight: bold;
+                                    color: #6b7280;
+                                }
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="bingo-card-container">${allCardsHtml}</div>
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.onload = () => {
+                    setTimeout(() => {
+                        printWindow.print();
+                        printWindow.close();
+                    }, 500); // Wait 500ms to ensure images are rendered
+                };
+            }
+        });
+
+        function generateBingoCardHtml(imageUrls) {
+            const bingoHeaders = ['B', 'I', 'N', 'G', 'O'];
+            let cellHtml = '';
+            let randomizedImages = [...imageUrls, ...imageUrls, ...imageUrls, ...imageUrls, ...imageUrls, ...imageUrls]; // Ensure enough images for a 5x5 grid
+            shuffleArray(randomizedImages);
+
+            for (let i = 0; i < 25; i++) {
+                if (i === 12) { // Center square
+                    cellHtml += `<div class="card-cell free-space"><span>חופשי</span></div>`;
+                } else {
+                    const imageUrl = randomizedImages[i % randomizedImages.length];
+                    cellHtml += `<div class="card-cell"><img src="${imageUrl}" /></div>`;
+                }
+            }
+            
+            let cardHtml = `
+                <div class="bingo-card">
+                    <h2>B I N G O</h2>
+                    <div class="card-grid">
+                        ${cellHtml}
+                    </div>
+                </div>
+            `;
+            return cardHtml;
+        }
+
+    </script>
+</body>
+</html>
